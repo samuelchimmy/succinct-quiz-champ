@@ -392,25 +392,48 @@ export async function updateUserProgress(
 }
 
 // Fetch leaderboard data with improved error handling and ordering by score and completion time
-export async function getLeaderboard(): Promise<UserProfile[]> {
+export async function getLeaderboard(page = 1, perPage = 10): Promise<UserProfile[]> {
   try {
+    // Calculate offset based on page number and items per page
+    const offset = (page - 1) * perPage;
+    
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .order('score', { ascending: false })
       .order('last_completed_at', { ascending: true }) // For tie-breaking - earliest completion time wins
-      .limit(10);
+      .range(offset, offset + perPage - 1) // Using range for pagination
+      .limit(perPage);
     
     if (error) {
       console.error('Error fetching leaderboard:', error);
       return [];
     }
     
-    console.log("Leaderboard data:", data);
+    console.log(`Leaderboard data for page ${page} (${perPage} per page):`, data);
     return data || [];
   } catch (error) {
     console.error('getLeaderboard error:', error);
     return [];
+  }
+}
+
+// Get total number of players for pagination
+export async function getLeaderboardCount(): Promise<number> {
+  try {
+    const { count, error } = await supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true });
+    
+    if (error) {
+      console.error('Error fetching leaderboard count:', error);
+      return 0;
+    }
+    
+    return count || 0;
+  } catch (error) {
+    console.error('getLeaderboardCount error:', error);
+    return 0;
   }
 }
 
